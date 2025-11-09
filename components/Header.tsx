@@ -2,11 +2,15 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Menu, X, BookOpen } from 'lucide-react'
+import { Menu, X, BookOpen, LogOut, User } from 'lucide-react'
+import { useAuth } from '@/context/auth-context'
 
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false)
+  const router = useRouter()
+  const { user, logout, isAuthenticated } = useAuth()
 
   const flashcardLinks = [
     { href: '/flashcards/integration', label: 'Integration' },
@@ -20,6 +24,12 @@ export default function Header() {
     { href: '/flashcards/procurement', label: 'Procurement' },
     { href: '/flashcards/stakeholder', label: 'Stakeholder' },
   ]
+
+  const handleLogout = () => {
+    logout()
+    setIsOpen(false)
+    router.push('/')
+  }
 
   return (
     <header className="sticky top-0 z-50 bg-white shadow-md">
@@ -74,6 +84,41 @@ export default function Header() {
           >
             About
           </Link>
+
+          <div className="flex items-center gap-3 border-l border-slate-200 pl-8">
+            {isAuthenticated && user ? (
+              <div className="relative group">
+                <button className="flex items-center gap-2 px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors font-semibold">
+                  <User className="w-4 h-4" />
+                  {user.name}
+                </button>
+                <div className="absolute right-0 mt-0 w-40 bg-white rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 py-2">
+                  <button
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2 px-4 py-2 text-slate-700 hover:bg-slate-100 hover:text-red-600 transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    Logout
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="px-4 py-2 text-blue-600 font-semibold hover:text-blue-700 transition-colors"
+                >
+                  Login
+                </Link>
+                <Link
+                  href="/signup"
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+                >
+                  Sign Up
+                </Link>
+              </>
+            )}
+          </div>
         </div>
 
         {/* Mobile Menu Button */}
@@ -135,6 +180,39 @@ export default function Header() {
               >
                 About
               </Link>
+
+              <div className="border-t border-slate-200 pt-4 mt-4">
+                {isAuthenticated && user ? (
+                  <div className="space-y-3">
+                    <div className="px-4 py-2 bg-blue-100 text-blue-700 rounded-lg font-semibold">
+                      <User className="w-4 h-4 inline mr-2" />
+                      {user.name}
+                    </div>
+                    <button
+                      onClick={handleLogout}
+                      className="w-full px-4 py-2 text-slate-700 hover:bg-slate-100 text-left flex items-center gap-2"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      Logout
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <Link
+                      href="/login"
+                      className="flex-1 px-4 py-2 text-blue-600 font-semibold text-center hover:bg-blue-50 rounded-lg"
+                    >
+                      Login
+                    </Link>
+                    <Link
+                      href="/signup"
+                      className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold text-center hover:bg-blue-700"
+                    >
+                      Sign Up
+                    </Link>
+                  </div>
+                )}
+              </div>
             </div>
           </motion.div>
         )}

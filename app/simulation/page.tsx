@@ -1,14 +1,18 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { Award, Clock, AlertCircle, Play, Lock } from 'lucide-react'
+import { Award, Clock, AlertCircle, Play, Lock, LogIn } from 'lucide-react'
 import QuizRunner from '@/components/QuizRunner'
 import StripePaymentModal from '@/components/StripePaymentModal'
 import { getSessionStatus } from '@/lib/session-manager'
 import { getDomainStatistics } from '@/lib/sanity-client'
+import { useAuth } from '@/context/auth-context'
 
 export default function SimulationPage() {
+  const router = useRouter()
+  const { isAuthenticated } = useAuth()
   const [started, setStarted] = useState(false)
   const [showPayment, setShowPayment] = useState(false)
   const [sessionStatus, setSessionStatus] = useState<any>(null)
@@ -28,6 +32,11 @@ export default function SimulationPage() {
   }, [])
 
   const handleStart = () => {
+    if (!isAuthenticated) {
+      router.push('/login')
+      return
+    }
+
     if (!sessionStatus?.hasActiveLicense) {
       setShowPayment(true)
     } else {
@@ -103,7 +112,24 @@ export default function SimulationPage() {
             </div>
           </div>
 
-          {sessionStatus?.hasActiveLicense && (
+          {!isAuthenticated ? (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
+              <div className="flex gap-3">
+                <LogIn className="w-6 h-6 text-amber-600 flex-shrink-0" />
+                <div>
+                  <h3 className="font-semibold text-amber-900 mb-2">
+                    Login Required
+                  </h3>
+                  <p className="text-sm text-amber-800 mb-4">
+                    You need to be logged in to access exam simulations. Please
+                    login or create an account to continue.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {sessionStatus?.hasActiveLicense && isAuthenticated && (
             <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
               <div className="flex gap-3">
                 <AlertCircle className="w-6 h-6 text-green-600 flex-shrink-0" />
@@ -128,12 +154,12 @@ export default function SimulationPage() {
                   Important Notes
                 </h3>
                 <ul className="text-sm text-amber-800 space-y-1">
-                  <li>• Stripe payment required: $10 for 2 exam attempts</li>
+                  <li>• Login required to take exam simulations</li>
+                  <li>• Stripe payment: $10 for 2 exam attempts</li>
                   <li>• Random questions selected from your question bank</li>
                   <li>• You can resume from where you left off</li>
                   <li>• Results shown only after submission</li>
                   <li>• After 2 attempts, purchase another license</li>
-                  <li>• Session data stored securely in your browser</li>
                 </ul>
               </div>
             </div>
@@ -166,7 +192,12 @@ export default function SimulationPage() {
             onClick={handleStart}
             className="btn-primary w-full mt-8 flex items-center justify-center gap-2 text-lg py-4"
           >
-            {!sessionStatus?.hasActiveLicense ? (
+            {!isAuthenticated ? (
+              <>
+                <LogIn className="w-6 h-6" />
+                Login to Start Simulation
+              </>
+            ) : !sessionStatus?.hasActiveLicense ? (
               <>
                 <Lock className="w-6 h-6" />
                 Purchase License ($10 for 2 Attempts)
@@ -184,7 +215,7 @@ export default function SimulationPage() {
             )}
           </button>
 
-          {showPayment && (
+          {showPayment && isAuthenticated && (
             <StripePaymentModal
               onSuccess={handlePaymentSuccess}
               onClose={() => setShowPayment(false)}

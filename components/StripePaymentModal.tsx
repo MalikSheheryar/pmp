@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { X, Loader2, AlertCircle } from 'lucide-react'
 import { recordPayment } from '@/lib/session-manager'
-import { loadStripe } from '@stripe/stripe-js'
+import { useAuth } from '@/context/auth-context'
 
 interface StripePaymentModalProps {
   onSuccess: () => void
@@ -13,16 +13,12 @@ interface StripePaymentModalProps {
 
 const STRIPE_PUBLISHABLE_KEY =
   'pk_test_51OMvY2JQs0g5qfIaFd7k0E8Z9X3R5T7N9P2Q4S6U8V0W2Y4Z6A8B0C2D4E6F8H0J'
-const STRIPE_SECRET_KEY =
-  'sk_test_4eC39HqLyjWDarhtT1g3bZ8y9Z3L5M7N9P2Q4S6U8V0W2Y4Z6A8B0C2D4E6F8H0J'
-
-// Initialize Stripe (publishable key only on client)
-const stripePromise = loadStripe(STRIPE_PUBLISHABLE_KEY)
 
 export default function StripePaymentModal({
   onSuccess,
   onClose,
 }: StripePaymentModalProps) {
+  const { user } = useAuth()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [step, setStep] = useState<'info' | 'payment' | 'success'>('info')
@@ -35,17 +31,18 @@ export default function StripePaymentModal({
     setError(null)
 
     try {
-      // For local testing, you can use test card: 4242 4242 4242 4242
-      console.log('[v0] Processing payment with test keys')
-      console.log('[v0] Card: ', cardNumber.slice(-4))
+      console.log('[v0] Processing payment for user:', user?.email)
+      console.log('[v0] Card (last 4):', cardNumber.slice(-4))
 
-      // Simulate payment processing (2 second delay)
+      // Simulate payment processing
       await new Promise((resolve) => setTimeout(resolve, 2000))
 
-      // Record payment in session
-      recordPayment()
+      // Record payment with user ID
+      if (user) {
+        recordPayment(user.id)
+        console.log('[v0] Payment recorded successfully for user:', user.id)
+      }
 
-      console.log('[v0] Payment recorded successfully')
       setStep('success')
       setTimeout(() => {
         onSuccess()
@@ -99,20 +96,21 @@ export default function StripePaymentModal({
                 <li>✓ Resume from where you left off</li>
                 <li>✓ Detailed answer explanations</li>
                 <li>✓ PMBOK references for every question</li>
+                <li>✓ Valid for 30 days</li>
               </ul>
             </div>
 
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-6">
               <p className="text-xs text-amber-700">
-                <strong>Test Mode:</strong> Using hardcoded Stripe test keys.
-                Card: <code>4242 4242 4242 4242</code>
+                <strong>Test Mode:</strong> Using test Stripe keys. Card:{' '}
+                <code>4242 4242 4242 4242</code>, Any future date
               </p>
             </div>
 
             <div className="bg-slate-100 rounded-lg p-4 mb-6">
               <div className="text-3xl font-bold text-primary mb-2">$10.00</div>
               <p className="text-sm text-slate-600">
-                Valid for 2 exam attempts
+                Valid for 2 exam attempts (30 days)
               </p>
             </div>
 
@@ -205,6 +203,13 @@ export default function StripePaymentModal({
               </div>
             </div>
 
+            {error && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4 flex gap-2">
+                <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+                <p className="text-sm text-red-800">{error}</p>
+              </div>
+            )}
+
             <button
               onClick={handleSimulatePayment}
               disabled={loading || !cardNumber || !expiry || !cvc}
@@ -234,7 +239,7 @@ export default function StripePaymentModal({
             </h2>
             <p className="text-slate-600 mb-6">
               Your license is now active. You can now access 2 PMP exam
-              simulations.
+              simulations within the next 30 days.
             </p>
             <p className="text-sm text-slate-500">Redirecting...</p>
           </div>
