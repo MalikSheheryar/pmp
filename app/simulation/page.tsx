@@ -1,0 +1,197 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { motion } from 'framer-motion'
+import { Award, Clock, AlertCircle, Play, Lock } from 'lucide-react'
+import QuizRunner from '@/components/QuizRunner'
+import StripePaymentModal from '@/components/StripePaymentModal'
+import { getSessionStatus } from '@/lib/session-manager'
+import { getDomainStatistics } from '@/lib/sanity-client'
+
+export default function SimulationPage() {
+  const [started, setStarted] = useState(false)
+  const [showPayment, setShowPayment] = useState(false)
+  const [sessionStatus, setSessionStatus] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+  const [domainStats, setDomainStats] = useState<any>(null)
+
+  useEffect(() => {
+    const status = getSessionStatus()
+    setSessionStatus(status)
+
+    const loadStats = async () => {
+      const stats = await getDomainStatistics()
+      setDomainStats(stats)
+      setLoading(false)
+    }
+    loadStats()
+  }, [])
+
+  const handleStart = () => {
+    if (!sessionStatus?.hasActiveLicense) {
+      setShowPayment(true)
+    } else {
+      setStarted(true)
+    }
+  }
+
+  const handlePaymentSuccess = () => {
+    setShowPayment(false)
+    setSessionStatus(getSessionStatus())
+    setStarted(true)
+  }
+
+  const handleComplete = () => {
+    setStarted(false)
+    setSessionStatus(getSessionStatus())
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-secondary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-slate-600">Loading...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (started) {
+    return (
+      <QuizRunner
+        config={{ questionCount: 180, domains: ['all'] }}
+        mode="simulation"
+        onComplete={handleComplete}
+      />
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 py-12">
+      <div className="max-w-3xl mx-auto px-4">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="card"
+        >
+          <div className="flex items-center gap-3 mb-6">
+            <Award className="w-10 h-10 text-secondary" />
+            <h1 className="text-3xl font-bold text-primary">
+              PMP® Exam Simulation
+            </h1>
+          </div>
+
+          <div className="bg-gradient-to-r from-secondary/10 to-primary/10 rounded-lg p-6 mb-6">
+            <h2 className="text-xl font-semibold text-primary mb-4">
+              Exam Details
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-slate-700">
+              <div className="flex items-center gap-2">
+                <Clock className="w-5 h-5 text-secondary" />
+                <span>
+                  <strong>Duration:</strong> 230 minutes
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Award className="w-5 h-5 text-secondary" />
+                <span>
+                  <strong>Questions:</strong> 180
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {sessionStatus?.hasActiveLicense && (
+            <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
+              <div className="flex gap-3">
+                <AlertCircle className="w-6 h-6 text-green-600 flex-shrink-0" />
+                <div>
+                  <h3 className="font-semibold text-green-900 mb-2">
+                    License Active
+                  </h3>
+                  <p className="text-sm text-green-800">
+                    Attempts Remaining:{' '}
+                    <strong>{sessionStatus.attemptsRemaining}/2</strong>
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
+            <div className="flex gap-3">
+              <AlertCircle className="w-6 h-6 text-amber-600 flex-shrink-0" />
+              <div>
+                <h3 className="font-semibold text-amber-900 mb-2">
+                  Important Notes
+                </h3>
+                <ul className="text-sm text-amber-800 space-y-1">
+                  <li>• Stripe payment required: $10 for 2 exam attempts</li>
+                  <li>• Random questions selected from your question bank</li>
+                  <li>• You can resume from where you left off</li>
+                  <li>• Results shown only after submission</li>
+                  <li>• After 2 attempts, purchase another license</li>
+                  <li>• Session data stored securely in your browser</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h3 className="font-semibold text-slate-700">Exam Coverage</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {domainStats &&
+                Object.entries(domainStats).map(
+                  ([domain, stats]: [string, any]) => (
+                    <div
+                      key={domain}
+                      className="bg-white border border-slate-200 rounded-lg p-4 text-center"
+                    >
+                      <div className="text-2xl font-bold text-primary mb-1">
+                        {stats.percentage}%
+                      </div>
+                      <div className="text-sm text-slate-600">{domain}</div>
+                      <div className="text-xs text-slate-500 mt-1">
+                        ({stats.count} questions)
+                      </div>
+                    </div>
+                  )
+                )}
+            </div>
+          </div>
+
+          <button
+            onClick={handleStart}
+            className="btn-primary w-full mt-8 flex items-center justify-center gap-2 text-lg py-4"
+          >
+            {!sessionStatus?.hasActiveLicense ? (
+              <>
+                <Lock className="w-6 h-6" />
+                Purchase License ($10 for 2 Attempts)
+              </>
+            ) : sessionStatus?.attemptsRemaining === 0 ? (
+              <>
+                <Lock className="w-6 h-6" />
+                Purchase New License
+              </>
+            ) : (
+              <>
+                <Play className="w-6 h-6" />
+                Begin Exam Simulation
+              </>
+            )}
+          </button>
+
+          {showPayment && (
+            <StripePaymentModal
+              onSuccess={handlePaymentSuccess}
+              onClose={() => setShowPayment(false)}
+            />
+          )}
+        </motion.div>
+      </div>
+    </div>
+  )
+}
