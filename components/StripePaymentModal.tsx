@@ -27,24 +27,31 @@ export default function StripePaymentModal({
   const [cvc, setCvc] = useState('')
 
   const handleSimulatePayment = async () => {
+    if (!user) {
+      setError('User not logged in')
+      return
+    }
+
     setLoading(true)
     setError(null)
 
     try {
-      console.log('[v0] Processing payment for user:', user?.email)
-      console.log('[v0] Card (last 4):', cardNumber.slice(-4))
+      console.log('[PaymentModal] Processing payment for user:', user.email)
+      console.log('[PaymentModal] User ID:', user.id)
 
-      // Simulate payment processing
+      // Simulate payment processing delay
       await new Promise((resolve) => setTimeout(resolve, 2000))
 
-      // Record payment with user ID
-      if (user) {
-        recordPayment(user.id)
-        console.log('[v0] Payment recorded successfully for user:', user.id)
-      }
+      // Record payment and create license in Supabase
+      await recordPayment(user.id)
+
+      console.log('[PaymentModal] Payment and license created successfully')
 
       setStep('success')
+
+      // Wait a moment before calling onSuccess
       setTimeout(() => {
+        console.log('[PaymentModal] Calling onSuccess callback')
         onSuccess()
       }, 1500)
     } catch (err) {
@@ -53,7 +60,7 @@ export default function StripePaymentModal({
           ? err.message
           : 'Payment processing failed. Please try again.'
       setError(errorMsg)
-      console.error('[v0] Payment error:', err)
+      console.error('[PaymentModal] Payment error:', err)
       setLoading(false)
     }
   }
@@ -64,11 +71,17 @@ export default function StripePaymentModal({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !loading) {
+          onClose()
+        }
+      }}
     >
       <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         className="bg-white rounded-lg max-w-md w-full"
+        onClick={(e) => e.stopPropagation()}
       >
         {step === 'info' && (
           <div className="p-6">
@@ -103,7 +116,7 @@ export default function StripePaymentModal({
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-6">
               <p className="text-xs text-amber-700">
                 <strong>Test Mode:</strong> Using test Stripe keys. Card:{' '}
-                <code>4242 4242 4242 4242</code>, Any future date
+                <code>4242 4242 4242 4242</code>, Any future date, Any CVC
               </p>
             </div>
 
@@ -138,7 +151,8 @@ export default function StripePaymentModal({
               </h2>
               <button
                 onClick={onClose}
-                className="text-slate-500 hover:text-slate-700"
+                disabled={loading}
+                className="text-slate-500 hover:text-slate-700 disabled:opacity-50"
               >
                 <X className="w-6 h-6" />
               </button>
@@ -156,7 +170,7 @@ export default function StripePaymentModal({
                   onChange={(e) => setCardNumber(e.target.value)}
                   className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-secondary"
                   disabled={loading}
-                  maxLength="19"
+                  maxLength={19}
                 />
               </div>
 
@@ -172,7 +186,7 @@ export default function StripePaymentModal({
                     onChange={(e) => setExpiry(e.target.value)}
                     className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-secondary"
                     disabled={loading}
-                    maxLength="5"
+                    maxLength={5}
                   />
                 </div>
                 <div>
@@ -186,7 +200,7 @@ export default function StripePaymentModal({
                     onChange={(e) => setCvc(e.target.value)}
                     className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-secondary"
                     disabled={loading}
-                    maxLength="4"
+                    maxLength={4}
                   />
                 </div>
               </div>
@@ -213,7 +227,7 @@ export default function StripePaymentModal({
             <button
               onClick={handleSimulatePayment}
               disabled={loading || !cardNumber || !expiry || !cvc}
-              className="btn-primary w-full py-3 flex items-center justify-center gap-2"
+              className="btn-primary w-full py-3 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading && <Loader2 className="w-5 h-5 animate-spin" />}
               {loading ? 'Processing...' : 'Complete Payment'}
@@ -222,7 +236,7 @@ export default function StripePaymentModal({
             <button
               onClick={() => setStep('info')}
               disabled={loading}
-              className="w-full mt-2 px-4 py-2 text-slate-600 hover:text-slate-700"
+              className="w-full mt-2 px-4 py-2 text-slate-600 hover:text-slate-700 disabled:opacity-50"
             >
               Back
             </button>
@@ -241,7 +255,9 @@ export default function StripePaymentModal({
               Your license is now active. You can now access 2 PMP exam
               simulations within the next 30 days.
             </p>
-            <p className="text-sm text-slate-500">Redirecting...</p>
+            <p className="text-sm text-slate-500">
+              Refreshing license status...
+            </p>
           </div>
         )}
       </motion.div>

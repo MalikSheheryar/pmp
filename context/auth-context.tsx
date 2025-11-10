@@ -19,6 +19,7 @@ interface AuthContextType {
   isAuthenticated: boolean
   hasLicense: boolean
   emailVerificationPending: string | null
+  clearEmailVerificationPending: () => void
   isSupabaseMode: boolean
 }
 
@@ -207,6 +208,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (error) throw error
 
+      // Store the pending email in localStorage to persist across page refreshes
+      localStorage.setItem('pmp_email_verification_pending', email)
       setEmailVerificationPending(email)
 
       if (data.user) {
@@ -230,6 +233,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const clearEmailVerificationPending = () => {
+    setEmailVerificationPending(null)
+    localStorage.removeItem('pmp_email_verification_pending')
+  }
+
   const logout = async () => {
     try {
       if (isSupabaseConfigured()) {
@@ -239,10 +247,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setHasLicense(false)
       setEmailVerificationPending(null)
       localStorage.removeItem('pmp_user')
+      localStorage.removeItem('pmp_email_verification_pending')
     } catch (error) {
       console.error('[v0] Logout error:', error)
     }
   }
+
+  // Check for stored email verification pending on mount
+  useEffect(() => {
+    const storedEmail = localStorage.getItem('pmp_email_verification_pending')
+    if (storedEmail && !user) {
+      setEmailVerificationPending(storedEmail)
+    }
+  }, [user])
 
   return (
     <AuthContext.Provider
@@ -255,6 +272,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: !!user,
         hasLicense,
         emailVerificationPending,
+        clearEmailVerificationPending,
         isSupabaseMode: supabaseMode,
       }}
     >

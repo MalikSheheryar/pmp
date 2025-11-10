@@ -27,20 +27,31 @@ export default function AuthCallbackPage() {
         // Check for error in URL params
         const error = searchParams.get('error')
         const errorCode = searchParams.get('error_code')
+        const errorDescription = searchParams.get('error_description')
 
         if (error || errorCode) {
           throw new Error(
-            `${errorCode || error}: Email link is invalid or has expired`
+            errorDescription ||
+              `${errorCode || error}: Email link is invalid or has expired`
           )
         }
 
         // Get the session from Supabase
-        const { data } = await supabase.auth.getSession()
+        const { data, error: sessionError } = await supabase.auth.getSession()
+
+        if (sessionError) {
+          throw sessionError
+        }
 
         if (data?.session) {
+          // Clear the email verification pending flag
+          localStorage.removeItem('pmp_email_verification_pending')
+
           setStatus('success')
-          setMessage('Email verified successfully! Redirecting to login...')
-          setTimeout(() => router.push('/login'), 2000)
+          setMessage('Email verified successfully! Redirecting to home...')
+
+          // Redirect to home page instead of login since user is now logged in
+          setTimeout(() => router.push('/'), 2000)
         } else {
           throw new Error('Session not found after email confirmation')
         }
@@ -52,6 +63,10 @@ export default function AuthCallbackPage() {
             ? error.message
             : 'Email verification failed. Please try signing up again.'
         )
+
+        // Clear the pending email flag on error
+        localStorage.removeItem('pmp_email_verification_pending')
+
         setTimeout(() => router.push('/signup'), 3000)
       }
     }
@@ -80,17 +95,26 @@ export default function AuthCallbackPage() {
 
           {status === 'success' && (
             <>
-              <CheckCircle2 className="w-12 h-12 text-green-600 mx-auto mb-4" />
+              <div className="w-16 h-16 bg-gradient-to-br from-green-600 to-green-700 rounded-full flex items-center justify-center mx-auto mb-6">
+                <CheckCircle2 className="w-8 h-8 text-white" />
+              </div>
               <h1 className="text-2xl font-bold text-slate-900 mb-2">
                 Email Verified!
               </h1>
-              <p className="text-slate-600">{message}</p>
+              <p className="text-slate-600 mb-4">{message}</p>
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                <p className="text-sm text-green-800">
+                  Your account is now active and you're logged in.
+                </p>
+              </div>
             </>
           )}
 
           {status === 'error' && (
             <>
-              <AlertCircle className="w-12 h-12 text-red-600 mx-auto mb-4" />
+              <div className="w-16 h-16 bg-gradient-to-br from-red-600 to-red-700 rounded-full flex items-center justify-center mx-auto mb-6">
+                <AlertCircle className="w-8 h-8 text-white" />
+              </div>
               <h1 className="text-2xl font-bold text-slate-900 mb-2">
                 Verification Failed
               </h1>

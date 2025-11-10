@@ -1,7 +1,7 @@
 'use client'
 
 import type React from 'react'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
@@ -17,7 +17,12 @@ import { useAuth } from '@/context/auth-context'
 
 export default function SignupPage() {
   const router = useRouter()
-  const { signup, emailVerificationPending } = useAuth()
+  const {
+    signup,
+    emailVerificationPending,
+    clearEmailVerificationPending,
+    isAuthenticated,
+  } = useAuth()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,6 +31,22 @@ export default function SignupPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  // Redirect to home if user is already authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.push('/')
+    }
+  }, [isAuthenticated, router])
+
+  const handleGoToLogin = () => {
+    setName('')
+    setEmail('')
+    setPassword('')
+    setConfirmPassword('')
+    clearEmailVerificationPending()
+    router.push('/login')
+  }
 
   if (emailVerificationPending) {
     return (
@@ -56,13 +77,7 @@ export default function SignupPage() {
               </p>
             </div>
             <button
-              onClick={() => {
-                setName('')
-                setEmail('')
-                setPassword('')
-                setConfirmPassword('')
-                router.push('/login')
-              }}
+              onClick={handleGoToLogin}
               className="w-full py-3 px-4 bg-gradient-to-r from-green-600 to-green-700 text-white font-semibold rounded-lg hover:from-green-700 hover:to-green-800 transition-all"
             >
               Go to Login
@@ -91,7 +106,7 @@ export default function SignupPage() {
 
     try {
       await signup(email, password, name)
-      router.push('/')
+      // Don't redirect - let the emailVerificationPending state handle the UI
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Signup failed')
     } finally {

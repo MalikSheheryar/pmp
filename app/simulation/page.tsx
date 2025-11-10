@@ -6,23 +6,24 @@ import { motion } from 'framer-motion'
 import { Award, Clock, AlertCircle, Play, Lock, LogIn } from 'lucide-react'
 import QuizRunner from '@/components/QuizRunner'
 import StripePaymentModal from '@/components/StripePaymentModal'
-import { getSessionStatus } from '@/lib/session-manager'
 import { getDomainStatistics } from '@/lib/sanity-client'
 import { useAuth } from '@/context/auth-context'
 
 export default function SimulationPage() {
   const router = useRouter()
-  const { isAuthenticated } = useAuth()
+  const {
+    isAuthenticated,
+    hasLicense,
+    refreshLicense,
+    attemptsRemaining,
+    attemptsUsed,
+  } = useAuth()
   const [started, setStarted] = useState(false)
   const [showPayment, setShowPayment] = useState(false)
-  const [sessionStatus, setSessionStatus] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [domainStats, setDomainStats] = useState<any>(null)
 
   useEffect(() => {
-    const status = getSessionStatus()
-    setSessionStatus(status)
-
     const loadStats = async () => {
       const stats = await getDomainStatistics()
       setDomainStats(stats)
@@ -31,28 +32,53 @@ export default function SimulationPage() {
     loadStats()
   }, [])
 
+  // Refresh license when component mounts
+  useEffect(() => {
+    if (isAuthenticated) {
+      refreshLicense()
+    }
+  }, [isAuthenticated])
+
   const handleStart = () => {
     if (!isAuthenticated) {
       router.push('/login')
       return
     }
 
-    if (!sessionStatus?.hasActiveLicense) {
+    // Check license status
+    if (!hasLicense || attemptsRemaining <= 0) {
       setShowPayment(true)
     } else {
       setStarted(true)
     }
   }
 
-  const handlePaymentSuccess = () => {
+  const handlePaymentSuccess = async () => {
+    console.log('[Simulation] Payment successful, refreshing license...')
     setShowPayment(false)
-    setSessionStatus(getSessionStatus())
-    setStarted(true)
+
+    // Wait for payment webhook
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+
+    // Refresh license
+    await refreshLicense()
+
+    console.log('[Simulation] License refreshed')
+
+    // Start exam if license is active
+    setTimeout(() => {
+      if (hasLicense && attemptsRemaining > 0) {
+        setStarted(true)
+      } else {
+        alert('Payment received! Please wait a moment and refresh the page.')
+      }
+    }, 1000)
   }
 
-  const handleComplete = () => {
+  const handleComplete = async () => {
+    // Refresh license after completing exam
+    await refreshLicense()
     setStarted(false)
-    setSessionStatus(getSessionStatus())
   }
 
   if (loading) {
@@ -112,7 +138,7 @@ export default function SimulationPage() {
             </div>
           </div>
 
-          {!isAuthenticated ? (
+          {!isAuthenticated && (
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
               <div className="flex gap-3">
                 <LogIn className="w-6 h-6 text-amber-600 flex-shrink-0" />
@@ -121,15 +147,37 @@ export default function SimulationPage() {
                     Login Required
                   </h3>
                   <p className="text-sm text-amber-800 mb-4">
-                    You need to be logged in to access exam simulations. Please
-                    login or create an account to continue.
+                    You need to be logged in to access exam simulations.
                   </p>
                 </div>
               </div>
             </div>
-          ) : null}
+          )}
 
-          {sessionStatus?.hasActiveLicense && isAuthenticated && (
+          {isAuthenticated && (!hasLicense || attemptsRemaining === 0) && (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+              <div className="flex gap-3">
+                <Lock className="w-6 h-6 text-red-600 flex-shrink-0" />
+                <div>
+                  <h3 className="font-semibold text-red-900 mb-2">
+                    {attemptsUsed > 0
+                      ? 'No Attempts Remaining'
+                      : 'License Required'}
+                  </h3>
+                  <p className="text-sm text-red-800 mb-2">
+                    {attemptsUsed > 0
+                      ? `You've used all ${attemptsUsed} exam attempts. Purchase a new license to continue.`
+                      : 'Purchase a license to access exam simulations.'}
+                  </p>
+                  <p className="text-sm text-red-800">
+                    <strong>$10</strong> for <strong>2 exam attempts</strong>
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {isAuthenticated && hasLicense && attemptsRemaining > 0 && (
             <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
               <div className="flex gap-3">
                 <AlertCircle className="w-6 h-6 text-green-600 flex-shrink-0" />
@@ -138,9 +186,19 @@ export default function SimulationPage() {
                     License Active
                   </h3>
                   <p className="text-sm text-green-800">
-                    Attempts Remaining:{' '}
-                    <strong>{sessionStatus.attemptsRemaining}/2</strong>
+                    You have{' '}
+                    <strong>
+                      {attemptsRemaining} attempt
+                      {attemptsRemaining !== 1 ? 's' : ''}
+                    </strong>{' '}
+                    remaining out of 2 total.
                   </p>
+                  {attemptsUsed > 0 && (
+                    <p className="text-xs text-green-700 mt-1">
+                      (You've already used {attemptsUsed} attempt
+                      {attemptsUsed !== 1 ? 's' : ''})
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -155,10 +213,9 @@ export default function SimulationPage() {
                 </h3>
                 <ul className="text-sm text-amber-800 space-y-1">
                   <li>• Login required to take exam simulations</li>
-                  <li>• Stripe payment: $10 for 2 exam attempts</li>
-                  <li>• Random questions selected from your question bank</li>
-                  <li>• You can resume from where you left off</li>
-                  <li>• Results shown only after submission</li>
+                  <li>• $10 for 2 exam attempts (30 days validity)</li>
+                  <li>• Each submission counts as 1 attempt</li>
+                  <li>• You can resume incomplete exams</li>
                   <li>• After 2 attempts, purchase another license</li>
                 </ul>
               </div>
@@ -190,27 +247,24 @@ export default function SimulationPage() {
 
           <button
             onClick={handleStart}
-            className="btn-primary w-full mt-8 flex items-center justify-center gap-2 text-lg py-4"
+            disabled={isAuthenticated && showPayment}
+            className="btn-primary w-full mt-8 flex items-center justify-center gap-2 text-lg py-4 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {!isAuthenticated ? (
               <>
                 <LogIn className="w-6 h-6" />
                 Login to Start Simulation
               </>
-            ) : !sessionStatus?.hasActiveLicense ? (
+            ) : !hasLicense || attemptsRemaining <= 0 ? (
               <>
                 <Lock className="w-6 h-6" />
-                Purchase License ($10 for 2 Attempts)
-              </>
-            ) : sessionStatus?.attemptsRemaining === 0 ? (
-              <>
-                <Lock className="w-6 h-6" />
-                Purchase New License
+                Purchase License - $10 for 2 Attempts
               </>
             ) : (
               <>
                 <Play className="w-6 h-6" />
-                Begin Exam Simulation
+                Begin Exam Simulation ({attemptsRemaining} attempt
+                {attemptsRemaining !== 1 ? 's' : ''} left)
               </>
             )}
           </button>
