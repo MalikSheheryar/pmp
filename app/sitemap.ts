@@ -3,7 +3,7 @@ import { getAllBlogPosts } from '@/lib/sanity-blog'
 
 // Replace with your actual domain
 const baseUrl = 'https://pmpexamtraining.com'
-d
+
 // Interface for blog posts
 interface BlogPost {
   slug: { current: string }

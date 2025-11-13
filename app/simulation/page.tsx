@@ -12,9 +12,10 @@ import {
   LogIn,
   RefreshCw,
   CheckCircle,
+  Zap,
 } from 'lucide-react'
 import QuizRunner from '@/components/QuizRunner'
-import {StripePaymentModal} from '@/components/StripePaymentModal'
+import { StripePaymentModal } from '@/components/StripePaymentModal'
 import { getDomainStatistics, getTotalQuestionCount } from '@/lib/sanity-client'
 import { useAuth } from '@/context/auth-context'
 import { supabase, isSupabaseConfigured } from '@/lib/supabase-client'
@@ -176,7 +177,6 @@ export default function SimulationPage() {
               PMP® Exam Simulation
             </h1>
           </div>
-
           <div className="bg-gradient-to-r from-secondary/10 to-primary/10 rounded-lg p-6 mb-6">
             <h2 className="text-xl font-semibold text-primary mb-4">
               Exam Details
@@ -208,8 +208,7 @@ export default function SimulationPage() {
               </div>
             </div>
           </div>
-
-          {/* Active Session Warning */}
+          {/* Active Session Warning
           {hasActiveSession && isAuthenticated && (
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
               <div className="flex gap-3">
@@ -229,8 +228,7 @@ export default function SimulationPage() {
                 </div>
               </div>
             </div>
-          )}
-
+          )} */}
           {!isAuthenticated && (
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
               <div className="flex gap-3">
@@ -246,31 +244,48 @@ export default function SimulationPage() {
               </div>
             </div>
           )}
-
           {isAuthenticated && (!hasLicense || attemptsRemaining === 0) && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+            <div className="bg-gradient-to-br from-red-50 to-orange-50 border-2 border-red-200 rounded-lg p-5 mb-6 shadow-lg">
               <div className="flex gap-3">
                 <Lock className="w-6 h-6 text-red-600 flex-shrink-0" />
-                <div>
-                  <h3 className="font-semibold text-red-900 mb-2">
-                    {attemptsUsed > 0
-                      ? 'No Attempts Remaining'
-                      : 'License Required'}
-                  </h3>
-                  <p className="text-sm text-red-800 mb-2">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-2">
+                    <h3 className="font-semibold text-red-900">
+                      {attemptsUsed > 0
+                        ? 'No Attempts Remaining'
+                        : 'License Required'}
+                    </h3>
+                    <span className="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1">
+                      <Zap className="w-3 h-3" />
+                      SPECIAL OFFER
+                    </span>
+                  </div>
+                  <p className="text-sm text-red-800 mb-3">
                     {attemptsUsed > 0
                       ? `You've used all ${attemptsUsed} exam attempts. Purchase a new license to continue.`
                       : 'Purchase a license to access exam simulations.'}
                   </p>
-                  <p className="text-sm text-red-800">
-                    <strong>$10</strong> for <strong>2 exam attempts</strong>{' '}
-                    (30 days validity)
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl font-bold text-red-600">
+                        $19.99
+                      </span>
+                      <span className="text-xl text-slate-400 line-through">
+                        $39.99
+                      </span>
+                    </div>
+                    <span className="bg-green-500 text-white text-sm font-bold px-3 py-1 rounded-full">
+                      50% OFF
+                    </span>
+                  </div>
+                  <p className="text-sm text-red-700 mt-2 font-medium">
+                    <strong>2 exam attempts</strong> •{' '}
+                    <strong>30 days validity</strong>
                   </p>
                 </div>
               </div>
             </div>
           )}
-
           {isAuthenticated && hasLicense && attemptsRemaining > 0 && (
             <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
               <div className="flex gap-3">
@@ -297,7 +312,6 @@ export default function SimulationPage() {
               </div>
             </div>
           )}
-
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
             <div className="flex gap-3">
               <AlertCircle className="w-6 h-6 text-amber-600 flex-shrink-0" />
@@ -307,7 +321,14 @@ export default function SimulationPage() {
                 </h3>
                 <ul className="text-sm text-amber-800 space-y-1">
                   <li>✓ Login required to take exam simulations</li>
-                  <li>✓ $10 for 2 exam attempts (30 days validity)</li>
+                  <li>
+                    ✓{' '}
+                    <span className="font-semibold">
+                      $19.99 for 2 exam attempts
+                    </span>{' '}
+                    (30 days validity) -{' '}
+                    <span className="text-red-600 font-bold">50% OFF!</span>
+                  </li>
                   <li>✓ Attempts are consumed only when you SUBMIT the exam</li>
                   <li>
                     ✓ You can pause and resume anytime - progress is auto-saved
@@ -320,7 +341,6 @@ export default function SimulationPage() {
               </div>
             </div>
           </div>
-
           <div className="space-y-4">
             <h3 className="font-semibold text-slate-700">Exam Coverage</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -343,7 +363,6 @@ export default function SimulationPage() {
                 )}
             </div>
           </div>
-
           <button
             onClick={handleStart}
             disabled={isAuthenticated && showPayment}
@@ -357,7 +376,7 @@ export default function SimulationPage() {
             ) : !hasLicense || attemptsRemaining <= 0 ? (
               <>
                 <Lock className="w-6 h-6" />
-                Purchase License - $10 for 2 Attempts
+                Get License - $19.99 (50% OFF!)
               </>
             ) : hasActiveSession ? (
               <>
@@ -373,7 +392,6 @@ export default function SimulationPage() {
               </>
             )}
           </button>
-
           {showPayment && isAuthenticated && (
             <StripePaymentModal
               onSuccess={handlePaymentSuccess}
