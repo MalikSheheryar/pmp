@@ -13,7 +13,7 @@ export default function Footer() {
             <h3 className="text-lg font-bold mb-4">PMP® Practice</h3>
             <p className="text-slate-300 text-sm leading-relaxed">
               Comprehensive PMP exam preparation platform with interactive
-              quizzes, simulations, and flashcards.
+              quizzes, simulations, and blogs.
             </p>
           </div>
 

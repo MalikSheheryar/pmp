@@ -3,11 +3,21 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { Award, Clock, AlertCircle, Play, Lock, LogIn } from 'lucide-react'
+import {
+  Award,
+  Clock,
+  AlertCircle,
+  Play,
+  Lock,
+  LogIn,
+  RefreshCw,
+  CheckCircle,
+} from 'lucide-react'
 import QuizRunner from '@/components/QuizRunner'
-import StripePaymentModal from '@/components/StripePaymentModal'
-import { getDomainStatistics } from '@/lib/sanity-client'
+import {StripePaymentModal} from '@/components/StripePaymentModal'
+import { getDomainStatistics, getTotalQuestionCount } from '@/lib/sanity-client'
 import { useAuth } from '@/context/auth-context'
+import { supabase, isSupabaseConfigured } from '@/lib/supabase-client'
 
 export default function SimulationPage() {
   const router = useRouter()
@@ -17,20 +27,68 @@ export default function SimulationPage() {
     refreshLicense,
     attemptsRemaining,
     attemptsUsed,
+    user,
   } = useAuth()
   const [started, setStarted] = useState(false)
   const [showPayment, setShowPayment] = useState(false)
   const [loading, setLoading] = useState(true)
   const [domainStats, setDomainStats] = useState<any>(null)
+  const [totalQuestions, setTotalQuestions] = useState(0)
+  const [hasActiveSession, setHasActiveSession] = useState(false)
+  const [checkingSession, setCheckingSession] = useState(true)
 
   useEffect(() => {
     const loadStats = async () => {
       const stats = await getDomainStatistics()
+      const total = await getTotalQuestionCount()
       setDomainStats(stats)
+      setTotalQuestions(total)
       setLoading(false)
     }
     loadStats()
   }, [])
+
+  // Check for active session
+  useEffect(() => {
+    const checkActiveSession = async () => {
+      if (!isAuthenticated || !user) {
+        setCheckingSession(false)
+        return
+      }
+
+      try {
+        if (!isSupabaseConfigured()) {
+          // Check localStorage
+          const sessionKey = `exam_session_${user.id}_simulation`
+          const sessionData = localStorage.getItem(sessionKey)
+          setHasActiveSession(!!sessionData)
+          setCheckingSession(false)
+          return
+        }
+
+        // Check database
+        const { data, error } = await supabase
+          .from('exam_sessions')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('mode', 'simulation')
+          .eq('is_active', true)
+          .is('completed_at', null)
+          .limit(1)
+          .maybeSingle()
+
+        if (!error && data) {
+          setHasActiveSession(true)
+        }
+      } catch (error) {
+        console.error('[Simulation] Error checking session:', error)
+      } finally {
+        setCheckingSession(false)
+      }
+    }
+
+    checkActiveSession()
+  }, [isAuthenticated, user])
 
   // Refresh license when component mounts
   useEffect(() => {
@@ -79,9 +137,10 @@ export default function SimulationPage() {
     // Refresh license after completing exam
     await refreshLicense()
     setStarted(false)
+    setHasActiveSession(false)
   }
 
-  if (loading) {
+  if (loading || checkingSession) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="text-center">
@@ -126,7 +185,7 @@ export default function SimulationPage() {
               <div className="flex items-center gap-2">
                 <Clock className="w-5 h-5 text-secondary" />
                 <span>
-                  <strong>Duration:</strong> 230 minutes
+                  <strong>Duration:</strong> 230 minutes (3h 50m)
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -135,8 +194,42 @@ export default function SimulationPage() {
                   <strong>Questions:</strong> 180
                 </span>
               </div>
+              <div className="flex items-center gap-2">
+                <RefreshCw className="w-5 h-5 text-secondary" />
+                <span>
+                  <strong>Question Pool:</strong> {totalQuestions} questions
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-5 h-5 text-secondary" />
+                <span>
+                  <strong>Resumable:</strong> Yes
+                </span>
+              </div>
             </div>
           </div>
+
+          {/* Active Session Warning */}
+          {hasActiveSession && isAuthenticated && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+              <div className="flex gap-3">
+                <AlertCircle className="w-6 h-6 text-blue-600 flex-shrink-0" />
+                <div>
+                  <h3 className="font-semibold text-blue-900 mb-2">
+                    Resume In-Progress Exam
+                  </h3>
+                  <p className="text-sm text-blue-800 mb-2">
+                    You have an incomplete exam. Click "Begin Exam" to resume
+                    from where you left off.
+                  </p>
+                  <p className="text-xs text-blue-700">
+                    Your progress, answers, and remaining time are saved
+                    automatically.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {!isAuthenticated && (
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
@@ -170,7 +263,8 @@ export default function SimulationPage() {
                       : 'Purchase a license to access exam simulations.'}
                   </p>
                   <p className="text-sm text-red-800">
-                    <strong>$10</strong> for <strong>2 exam attempts</strong>
+                    <strong>$10</strong> for <strong>2 exam attempts</strong>{' '}
+                    (30 days validity)
                   </p>
                 </div>
               </div>
@@ -195,7 +289,7 @@ export default function SimulationPage() {
                   </p>
                   {attemptsUsed > 0 && (
                     <p className="text-xs text-green-700 mt-1">
-                      (You've already used {attemptsUsed} attempt
+                      (You've completed {attemptsUsed} attempt
                       {attemptsUsed !== 1 ? 's' : ''})
                     </p>
                   )}
@@ -212,11 +306,16 @@ export default function SimulationPage() {
                   Important Notes
                 </h3>
                 <ul className="text-sm text-amber-800 space-y-1">
-                  <li>• Login required to take exam simulations</li>
-                  <li>• $10 for 2 exam attempts (30 days validity)</li>
-                  <li>• Each submission counts as 1 attempt</li>
-                  <li>• You can resume incomplete exams</li>
-                  <li>• After 2 attempts, purchase another license</li>
+                  <li>✓ Login required to take exam simulations</li>
+                  <li>✓ $10 for 2 exam attempts (30 days validity)</li>
+                  <li>✓ Attempts are consumed only when you SUBMIT the exam</li>
+                  <li>
+                    ✓ You can pause and resume anytime - progress is auto-saved
+                  </li>
+                  <li>
+                    ✓ Questions are randomized from a pool of {totalQuestions}+
+                  </li>
+                  <li>✓ Timer continues from where you left off</li>
                 </ul>
               </div>
             </div>
@@ -260,10 +359,16 @@ export default function SimulationPage() {
                 <Lock className="w-6 h-6" />
                 Purchase License - $10 for 2 Attempts
               </>
+            ) : hasActiveSession ? (
+              <>
+                <Play className="w-6 h-6" />
+                Resume Exam ({attemptsRemaining} attempt
+                {attemptsRemaining !== 1 ? 's' : ''} left)
+              </>
             ) : (
               <>
                 <Play className="w-6 h-6" />
-                Begin Exam Simulation ({attemptsRemaining} attempt
+                Begin New Exam ({attemptsRemaining} attempt
                 {attemptsRemaining !== 1 ? 's' : ''} left)
               </>
             )}

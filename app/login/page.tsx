@@ -118,24 +118,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Demo Credentials */}
-          <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <p className="text-xs text-blue-700 font-semibold mb-2">
-              📝 Demo Credentials (Fallback Mode):
-            </p>
-            <p className="text-xs text-blue-600">
-              Email:{' '}
-              <code className="bg-white px-1 rounded">test@example.com</code>
-            </p>
-            <p className="text-xs text-blue-600">
-              Password:{' '}
-              <code className="bg-white px-1 rounded">password123</code>
-            </p>
-            <p className="text-xs text-blue-500 mt-2">
-              (Using local fallback. Connect Supabase for cloud sync)
-            </p>
-          </div>
-
           {/* Signup Link */}
           <p className="text-center text-slate-600 text-sm mt-6">
             Don't have an account?{' '}

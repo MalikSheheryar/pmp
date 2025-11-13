@@ -3,6 +3,7 @@
 import type React from 'react'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase, isSupabaseConfigured } from '@/lib/supabase-client'
+import { getLicenseInfo } from '@/lib/session-manager'
 
 interface User {
   id: string
@@ -18,6 +19,9 @@ interface AuthContextType {
   logout: () => void
   isAuthenticated: boolean
   hasLicense: boolean
+  attemptsRemaining: number
+  attemptsUsed: number
+  refreshLicense: () => Promise<void>
   emailVerificationPending: string | null
   clearEmailVerificationPending: () => void
   isSupabaseMode: boolean
@@ -29,23 +33,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [hasLicense, setHasLicense] = useState(false)
+  const [attemptsRemaining, setAttemptsRemaining] = useState(0)
+  const [attemptsUsed, setAttemptsUsed] = useState(0)
   const [emailVerificationPending, setEmailVerificationPending] = useState<
     string | null
   >(null)
   const [supabaseMode, setSupabaseMode] = useState(false)
+
+  const checkLicenseStatus = async (userId: string) => {
+    try {
+      const licenseInfo = await getLicenseInfo(userId)
+
+      if (licenseInfo) {
+        setHasLicense(licenseInfo.hasLicense)
+        setAttemptsRemaining(licenseInfo.attemptsRemaining)
+        setAttemptsUsed(licenseInfo.attemptsUsed)
+
+        console.log('[AuthContext] License status:', {
+          hasLicense: licenseInfo.hasLicense,
+          attemptsRemaining: licenseInfo.attemptsRemaining,
+          attemptsUsed: licenseInfo.attemptsUsed,
+        })
+      } else {
+        setHasLicense(false)
+        setAttemptsRemaining(0)
+        setAttemptsUsed(0)
+      }
+    } catch (error) {
+      console.error('[AuthContext] Error checking license:', error)
+      setHasLicense(false)
+      setAttemptsRemaining(0)
+      setAttemptsUsed(0)
+    }
+  }
+
+  const refreshLicense = async () => {
+    if (user) {
+      await checkLicenseStatus(user.id)
+    }
+  }
 
   useEffect(() => {
     const initAuth = async () => {
       try {
         if (!isSupabaseConfigured()) {
           console.log(
-            '[v0] Supabase not configured, using local storage fallback'
+            '[AuthContext] Supabase not configured, using local storage'
           )
           const storedUser = localStorage.getItem('pmp_user')
           if (storedUser) {
             const userData = JSON.parse(storedUser)
             setUser(userData)
-            checkLicenseStatus(userData.id)
+            await checkLicenseStatus(userData.id)
           }
           setIsLoading(false)
           setSupabaseMode(false)
@@ -67,11 +106,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               name: profile.name,
             }
             setUser(userData)
-            checkLicenseStatus(profile.user_id)
+            await checkLicenseStatus(profile.user_id)
           }
         }
       } catch (error) {
-        console.error('[v0] Auth initialization error:', error)
+        console.error('[AuthContext] Auth initialization error:', error)
       } finally {
         setIsLoading(false)
         setSupabaseMode(isSupabaseConfigured())
@@ -80,33 +119,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     initAuth()
   }, [])
-
-  const checkLicenseStatus = async (userId: string) => {
-    try {
-      if (!isSupabaseConfigured()) {
-        const licenseData = localStorage.getItem(`pmp_license_${userId}`)
-        if (licenseData) {
-          const license = JSON.parse(licenseData)
-          setHasLicense(
-            license.isActive && new Date(license.expiresAt) > new Date()
-          )
-        }
-        return
-      }
-
-      const { data } = await supabase
-        .from('licenses')
-        .select('*')
-        .eq('user_id', userId)
-        .gt('expires_at', new Date().toISOString())
-        .single()
-
-      setHasLicense(!!data)
-    } catch (error) {
-      console.log('[v0] No active license found')
-      setHasLicense(false)
-    }
-  }
 
   const login = async (email: string, password: string) => {
     try {
@@ -131,7 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         setUser(userData)
         localStorage.setItem('pmp_user', JSON.stringify(userData))
-        checkLicenseStatus(storedUser.id)
+        await checkLicenseStatus(storedUser.id)
         return
       }
 
@@ -156,7 +168,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             name: profile.name,
           }
           setUser(userData)
-          checkLicenseStatus(profile.user_id)
+          await checkLicenseStatus(profile.user_id)
         }
       }
     } catch (error) {
@@ -208,7 +220,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (error) throw error
 
-      // Store the pending email in localStorage to persist across page refreshes
       localStorage.setItem('pmp_email_verification_pending', email)
       setEmailVerificationPending(email)
 
@@ -245,15 +256,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setUser(null)
       setHasLicense(false)
+      setAttemptsRemaining(0)
+      setAttemptsUsed(0)
       setEmailVerificationPending(null)
       localStorage.removeItem('pmp_user')
       localStorage.removeItem('pmp_email_verification_pending')
     } catch (error) {
-      console.error('[v0] Logout error:', error)
+      console.error('[AuthContext] Logout error:', error)
     }
   }
 
-  // Check for stored email verification pending on mount
   useEffect(() => {
     const storedEmail = localStorage.getItem('pmp_email_verification_pending')
     if (storedEmail && !user) {
@@ -271,6 +283,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         isAuthenticated: !!user,
         hasLicense,
+        attemptsRemaining,
+        attemptsUsed,
+        refreshLicense,
         emailVerificationPending,
         clearEmailVerificationPending,
         isSupabaseMode: supabaseMode,
