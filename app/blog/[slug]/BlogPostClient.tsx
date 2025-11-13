@@ -4,7 +4,6 @@
 import { motion } from 'framer-motion'
 import Link from 'next/link'
 import Image from 'next/image'
-import { PortableText } from '@portabletext/react'
 import {
   Clock,
   Calendar,
@@ -62,85 +61,7 @@ export default function BlogPostClient({ post, recentPosts }: Props) {
     }
   }
 
-  const portableTextComponents = {
-    types: {
-      image: ({ value }: any) => (
-        <div className="my-8 rounded-xl overflow-hidden bg-slate-100">
-          <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
-            <Image
-              src={urlFor(value).width(1200).url()}
-              alt={value.alt || 'Blog image'}
-              fill
-              className="object-contain"
-            />
-          </div>
-          {value.caption && (
-            <p className="text-sm text-slate-500 text-center mt-2 italic px-4 pb-4">
-              {value.caption}
-            </p>
-          )}
-        </div>
-      ),
-    },
-    block: {
-      h2: ({ children }: any) => (
-        <h2 className="text-3xl font-bold text-primary mt-12 mb-4">
-          {children}
-        </h2>
-      ),
-      h3: ({ children }: any) => (
-        <h3 className="text-2xl font-bold text-primary mt-10 mb-3">
-          {children}
-        </h3>
-      ),
-      h4: ({ children }: any) => (
-        <h4 className="text-xl font-bold text-primary mt-8 mb-2">{children}</h4>
-      ),
-      normal: ({ children }: any) => (
-        <p className="text-slate-700 leading-relaxed mb-6 text-lg">
-          {children}
-        </p>
-      ),
-      blockquote: ({ children }: any) => (
-        <blockquote className="border-l-4 border-secondary pl-6 py-2 my-8 italic text-slate-600 bg-slate-50 rounded-r-lg">
-          {children}
-        </blockquote>
-      ),
-    },
-    marks: {
-      strong: ({ children }: any) => (
-        <strong className="font-bold text-primary">{children}</strong>
-      ),
-      em: ({ children }: any) => <em className="italic">{children}</em>,
-      code: ({ children }: any) => (
-        <code className="bg-slate-100 text-secondary px-2 py-1 rounded text-sm font-mono">
-          {children}
-        </code>
-      ),
-      link: ({ value, children }: any) => (
-        <a
-          href={value.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-secondary hover:text-blue-700 underline font-medium"
-        >
-          {children}
-        </a>
-      ),
-    },
-    list: {
-      bullet: ({ children }: any) => (
-        <ul className="list-disc list-inside mb-6 space-y-2 text-slate-700 text-lg">
-          {children}
-        </ul>
-      ),
-      number: ({ children }: any) => (
-        <ol className="list-decimal list-inside mb-6 space-y-2 text-slate-700 text-lg">
-          {children}
-        </ol>
-      ),
-    },
-  }
+
 
   return (
     <div className="min-h-screen bg-white">
@@ -239,10 +160,7 @@ export default function BlogPostClient({ post, recentPosts }: Props) {
             transition={{ duration: 0.6, delay: 0.2 }}
             className="prose prose-lg max-w-none"
           >
-            <PortableText
-              value={post.body}
-              components={portableTextComponents}
-            />
+          
           </motion.div>
 
           {/* CTA Box */}
